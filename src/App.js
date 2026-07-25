@@ -113,34 +113,45 @@ const usdToPi = (usd) => (usd / piPrice).toFixed(2);
   };
 
   const handleTranslate = async () => {
-    const audioBlob = new Blob(chunksRef.current, { type: 'audio/webm' });
-    const formData = new FormData();
-    formData.append('audio', audioBlob, 'audio.webm');
-    formData.append('sourceLang', sourceLang);
-    formData.append('targetLang', targetLang);
-    try {
-      const response = await fetch(`${BACKEND_URL}/api/translate`, {
-        method: 'POST',
-        body: formData
-      });
-      if (!response.ok) throw new Error('Error en traduccion');
-      const original = decodeURIComponent(response.headers.get('X-Original-Text') || '');
-      const translated = decodeURIComponent(response.headers.get('X-Translated-Text') || '');
-      setOriginalText(original);
-      setTranslatedText(translated);
-      const audioBuffer = await response.arrayBuffer();
-      const audioContext = new AudioContext();
-      const audioData = await audioContext.decodeAudioData(audioBuffer);
-      const source = audioContext.createBufferSource();
-      source.buffer = audioData;
-      source.connect(audioContext.destination);
-      source.start();
-    } catch (error) {
-      console.error('Error:', error);
-      alert('Error en la traduccion');
+  const audioBlob = new Blob(chunksRef.current, { type: 'audio/webm' });
+  const formData = new FormData();
+  formData.append('audio', audioBlob, 'audio.webm');
+  formData.append('sourceLang', sourceLang);
+  formData.append('targetLang', targetLang);
+  if (user && user.uid) {
+    formData.append('uid', user.uid);
+  }
+  try {
+    const response = await fetch(`${BACKEND_URL}/api/translate`, {
+      method: 'POST',
+      body: formData
+    });
+
+    if (response.status === 402) {
+      alert('Se acabaron tus traducciones gratis. Elegi un plan para seguir traduciendo.');
+      setMenuOpen(true);
+      setIsTranslating(false);
+      return;
     }
-    setIsTranslating(false);
-  };
+
+    if (!response.ok) throw new Error('Error en traduccion');
+    const original = decodeURIComponent(response.headers.get('X-Original-Text') || '');
+    const translated = decodeURIComponent(response.headers.get('X-Translated-Text') || '');
+    setOriginalText(original);
+    setTranslatedText(translated);
+    const audioBuffer = await response.arrayBuffer();
+    const audioContext = new AudioContext();
+    const audioData = await audioContext.decodeAudioData(audioBuffer);
+    const source = audioContext.createBufferSource();
+    source.buffer = audioData;
+    source.connect(audioContext.destination);
+    source.start();
+  } catch (error) {
+    console.error('Error:', error);
+    alert('Error en la traduccion');
+  }
+  setIsTranslating(false);
+};
 
   const languages = [
     { code: 'es', label: 'Espanol' },
