@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import './App.css';
 
 const BACKEND_URL = '';
+const MAINNET_ENABLED = false; // cambiar a true cuando Pi apruebe la app para Mainnet
 
 function App() {
   const [user, setUser] = useState(null);
@@ -59,14 +60,14 @@ const usdToPi = (usd) => (usd / piPrice).toFixed(2);
     console.log('Pago incompleto:', payment);
   };
 
-  const handleBuyCredits = async () => {
+  const handleBuyCredits = async (piAmount, creditsAmount, planName) => {
     if (!window.Pi) return;
     try {
       // eslint-disable-next-line no-unused-vars
       const payment = await window.Pi.createPayment({
-        amount: 1,
-        memo: "VoxNomad - 60 minutos de traduccion",
-        metadata: { credits: 60 }
+        amount: piAmount,
+        memo: `VoxNomad - ${planName}`,
+        metadata: { credits: creditsAmount }
       }, {
         onReadyForServerApproval: async (paymentId) => {
           await fetch(`${BACKEND_URL}/api/approve`, {
@@ -81,8 +82,8 @@ const usdToPi = (usd) => (usd / piPrice).toFixed(2);
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ paymentId, txid })
           });
-          setCredits(prev => prev + 60);
-          alert('60 minutos de traduccion agregados!');
+          setCredits(prev => prev + creditsAmount);
+          alert(`${creditsAmount} traducciones agregadas!`);
         },
         onCancel: (paymentId) => console.log('Cancelado:', paymentId),
         onError: (error) => console.error('Error pago:', error)
@@ -90,6 +91,15 @@ const usdToPi = (usd) => (usd / piPrice).toFixed(2);
     } catch (error) {
       console.error('Error:', error);
     }
+  };
+
+  const handlePlanClick = (piAmount, creditsAmount, planName) => {
+    if (!MAINNET_ENABLED) {
+      alert('Los planes estaran disponibles cuando VoxNomad pase a Mainnet. Por ahora, disfruta las traducciones gratis!');
+      return;
+    }
+    handleBuyCredits(piAmount, creditsAmount, planName);
+    setMenuOpen(false);
   };
 
   const startRecording = async () => {
@@ -113,45 +123,45 @@ const usdToPi = (usd) => (usd / piPrice).toFixed(2);
   };
 
   const handleTranslate = async () => {
-  const audioBlob = new Blob(chunksRef.current, { type: 'audio/webm' });
-  const formData = new FormData();
-  formData.append('audio', audioBlob, 'audio.webm');
-  formData.append('sourceLang', sourceLang);
-  formData.append('targetLang', targetLang);
-  if (user && user.uid) {
-    formData.append('uid', user.uid);
-  }
-  try {
-    const response = await fetch(`${BACKEND_URL}/api/translate`, {
-      method: 'POST',
-      body: formData
-    });
-
-    if (response.status === 402) {
-      alert('Se acabaron tus traducciones gratis. Elegi un plan para seguir traduciendo.');
-      setMenuOpen(true);
-      setIsTranslating(false);
-      return;
+    const audioBlob = new Blob(chunksRef.current, { type: 'audio/webm' });
+    const formData = new FormData();
+    formData.append('audio', audioBlob, 'audio.webm');
+    formData.append('sourceLang', sourceLang);
+    formData.append('targetLang', targetLang);
+    if (user && user.uid) {
+      formData.append('uid', user.uid);
     }
+    try {
+      const response = await fetch(`${BACKEND_URL}/api/translate`, {
+        method: 'POST',
+        body: formData
+      });
 
-    if (!response.ok) throw new Error('Error en traduccion');
-    const original = decodeURIComponent(response.headers.get('X-Original-Text') || '');
-    const translated = decodeURIComponent(response.headers.get('X-Translated-Text') || '');
-    setOriginalText(original);
-    setTranslatedText(translated);
-    const audioBuffer = await response.arrayBuffer();
-    const audioContext = new AudioContext();
-    const audioData = await audioContext.decodeAudioData(audioBuffer);
-    const source = audioContext.createBufferSource();
-    source.buffer = audioData;
-    source.connect(audioContext.destination);
-    source.start();
-  } catch (error) {
-    console.error('Error:', error);
-    alert('Error en la traduccion');
-  }
-  setIsTranslating(false);
-};
+      if (response.status === 402) {
+        alert('Se acabaron tus traducciones gratis. Elegi un plan para seguir traduciendo.');
+        setMenuOpen(true);
+        setIsTranslating(false);
+        return;
+      }
+
+      if (!response.ok) throw new Error('Error en traduccion');
+      const original = decodeURIComponent(response.headers.get('X-Original-Text') || '');
+      const translated = decodeURIComponent(response.headers.get('X-Translated-Text') || '');
+      setOriginalText(original);
+      setTranslatedText(translated);
+      const audioBuffer = await response.arrayBuffer();
+      const audioContext = new AudioContext();
+      const audioData = await audioContext.decodeAudioData(audioBuffer);
+      const source = audioContext.createBufferSource();
+      source.buffer = audioData;
+      source.connect(audioContext.destination);
+      source.start();
+    } catch (error) {
+      console.error('Error:', error);
+      alert('Error en la traduccion');
+    }
+    setIsTranslating(false);
+  };
 
   const languages = [
     { code: 'es', label: 'Espanol' },
@@ -195,16 +205,16 @@ const usdToPi = (usd) => (usd / piPrice).toFixed(2);
 
     <p className="menu-pi-title">Planes VoxNomad</p>
 
-    <button className="plan-btn" onClick={() => { handleBuyCredits(); setMenuOpen(false); }}>
-      Pack Basico · 60 min · $0.50 · {usdToPi(0.50)} Pi
+    <button className="plan-btn" onClick={() => handlePlanClick(parseFloat(usdToPi(0.50)), 60, 'Pack Basico')}>
+      Pack Basico · 60 traducciones · $0.50 · {usdToPi(0.50)} Pi {!MAINNET_ENABLED && '(Proximamente)'}
     </button>
 
-    <button className="plan-btn plan-popular" onClick={() => { handleBuyCredits(); setMenuOpen(false); }}>
-      Mensual · 2500 min · $5 · {usdToPi(5)} Pi ⭐
+    <button className="plan-btn plan-popular" onClick={() => handlePlanClick(parseFloat(usdToPi(5)), 2500, 'Mensual')}>
+      Mensual · 2500 traducciones · $5 · {usdToPi(5)} Pi ⭐ {!MAINNET_ENABLED && '(Proximamente)'}
     </button>
 
-    <button className="plan-btn" onClick={() => { handleBuyCredits(); setMenuOpen(false); }}>
-      Anual · Ilimitado · $40 · {usdToPi(40)} Pi
+    <button className="plan-btn" onClick={() => handlePlanClick(parseFloat(usdToPi(40)), 99999, 'Anual')}>
+      Anual · Ilimitado · $40 · {usdToPi(40)} Pi {!MAINNET_ENABLED && '(Proximamente)'}
     </button>
 
     <div className="menu-divider" />
@@ -231,7 +241,7 @@ const usdToPi = (usd) => (usd / piPrice).toFixed(2);
           </button>
         ) : (
           <div className="translator-box">
-            <p className="welcome">Bienvenido, {user.username} - {credits} min</p>
+            <p className="welcome">Bienvenido, {user.username} - {credits} traducciones</p>
             <div className="lang-selector">
   <select value={sourceLang} onChange={e => setSourceLang(e.target.value)}>
     {languages.map(l => <option key={l.code} value={l.code}>{l.label}</option>)}
