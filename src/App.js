@@ -17,32 +17,12 @@ function App() {
   const [piPrice, setPiPrice] = useState(0.093);
   const [menuOpen, setMenuOpen] = useState(false);
 
-useEffect(() => {
-  const fetchPiPrice = async () => {
-    try {
-      const response = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=pi-network&vs_currencies=usd');
-      const data = await response.json();
-      if (data['pi-network']) {
-        setPiPrice(data['pi-network'].usd);
-      }
-    } catch (error) {
-      console.log('Usando precio por defecto');
-    }
-  };
-  fetchPiPrice();
-  const interval = setInterval(fetchPiPrice, 60000);
-  return () => clearInterval(interval);
-}, []);
-
-const usdToPi = (usd) => (usd / piPrice).toFixed(2);
   const mediaRecorderRef = useRef(null);
   const chunksRef = useRef([]);
 
-  useEffect(() => {
-    if (window.Pi) {
-      window.Pi.init({ version: "2.0", sandbox: true });
-    }
-  }, []);
+  const onIncompletePaymentFound = (payment) => {
+    console.log('Pago incompleto:', payment);
+  };
 
   const fetchCredits = async (uid) => {
     try {
@@ -71,9 +51,32 @@ const usdToPi = (usd) => (usd / piPrice).toFixed(2);
     setLoading(false);
   };
 
-  const onIncompletePaymentFound = (payment) => {
-    console.log('Pago incompleto:', payment);
-  };
+  useEffect(() => {
+    if (window.Pi) {
+      window.Pi.init({ version: "2.0", sandbox: true });
+      handlePiLogin();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const fetchPiPrice = async () => {
+      try {
+        const response = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=pi-network&vs_currencies=usd');
+        const data = await response.json();
+        if (data['pi-network']) {
+          setPiPrice(data['pi-network'].usd);
+        }
+      } catch (error) {
+        console.log('Usando precio por defecto');
+      }
+    };
+    fetchPiPrice();
+    const interval = setInterval(fetchPiPrice, 60000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const usdToPi = (usd) => (usd / piPrice).toFixed(2);
 
   const handleBuyCredits = async (piAmount, creditsAmount, planName) => {
     if (!window.Pi) return;
