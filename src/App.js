@@ -44,12 +44,27 @@ const usdToPi = (usd) => (usd / piPrice).toFixed(2);
     }
   }, []);
 
+  const fetchCredits = async (uid) => {
+    try {
+      const response = await fetch(`${BACKEND_URL}/api/credits?uid=${uid}`);
+      const data = await response.json();
+      if (typeof data.credits === 'number') {
+        setCredits(data.credits);
+      }
+    } catch (error) {
+      console.error('Error al consultar creditos:', error);
+    }
+  };
+
   const handlePiLogin = async () => {
     setLoading(true);
     try {
       const scopes = ['username', 'payments'];
       const authResult = await window.Pi.authenticate(scopes, onIncompletePaymentFound);
       setUser(authResult.user);
+      if (authResult.user && authResult.user.uid) {
+        await fetchCredits(authResult.user.uid);
+      }
     } catch (error) {
       console.error('Error login Pi:', error);
     }
@@ -149,6 +164,9 @@ const usdToPi = (usd) => (usd / piPrice).toFixed(2);
       const translated = decodeURIComponent(response.headers.get('X-Translated-Text') || '');
       setOriginalText(original);
       setTranslatedText(translated);
+      if (user && user.uid) {
+        fetchCredits(user.uid);
+      }
       const audioBuffer = await response.arrayBuffer();
       const audioContext = new AudioContext();
       const audioData = await audioContext.decodeAudioData(audioBuffer);
