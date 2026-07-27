@@ -17,6 +17,15 @@ function App() {
   const [piPrice, setPiPrice] = useState(0.093);
   const [menuOpen, setMenuOpen] = useState(false);
 
+  // --- Modo Conversacion ---
+  const [convMode, setConvMode] = useState(false);
+  const [langBottom, setLangBottom] = useState('es');
+  const [langTop, setLangTop] = useState('en');
+  const [recordingSide, setRecordingSide] = useState(null); // 'bottom' | 'top' | null
+  const [lastSpeaker, setLastSpeaker] = useState(null); // 'bottom' | 'top' | null
+  const [speakerText, setSpeakerText] = useState('');
+  const [listenerText, setListenerText] = useState('');
+
   const mediaRecorderRef = useRef(null);
   const chunksRef = useRef([]);
 
@@ -120,6 +129,7 @@ function App() {
     setMenuOpen(false);
   };
 
+  // --- Modo Clasico: grabacion ---
   const startRecording = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -184,6 +194,80 @@ function App() {
     setIsTranslating(false);
   };
 
+  // --- Modo Conversacion: grabacion ---
+  const startRecordingConv = async (side) => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaRecorderRef.current = new MediaRecorder(stream);
+      chunksRef.current = [];
+      mediaRecorderRef.current.ondataavailable = (e) => chunksRef.current.push(e.data);
+      mediaRecorderRef.current.onstop = () => handleConversationTranslate(side);
+      mediaRecorderRef.current.start();
+      setRecordingSide(side);
+    } catch (error) {
+      alert('Error al acceder al microfono');
+    }
+  };
+
+  const stopRecordingConv = () => {
+    mediaRecorderRef.current.stop();
+    setRecordingSide(null);
+    setIsTranslating(true);
+  };
+
+  const handleConversationTranslate = async (side) => {
+    const audioBlob = new Blob(chunksRef.current, { type: 'audio/webm' });
+    const formData = new FormData();
+    formData.append('audio', audioBlob, 'audio.webm');
+    const srcLang = side === 'bottom' ? langBottom : langTop;
+    const tgtLang = side === 'bottom' ? langTop : langBottom;
+    formData.append('sourceLang', srcLang);
+    formData.append('targetLang', tgtLang);
+    if (user && user.uid) {
+      formData.append('uid', user.uid);
+    }
+    try {
+      const response = await fetch(`${BACKEND_URL}/api/translate`, {
+        method: 'POST',
+        body: formData
+      });
+
+      if (response.status === 402) {
+        alert('Se acabaron tus traducciones gratis. Elegi un plan para seguir traduciendo.');
+        setMenuOpen(true);
+        setIsTranslating(false);
+        return;
+      }
+
+      if (!response.ok) throw new Error('Error en traduccion');
+      const original = decodeURIComponent(response.headers.get('X-Original-Text') || '');
+      const translated = decodeURIComponent(response.headers.get('X-Translated-Text') || '');
+      setLastSpeaker(side);
+      setSpeakerText(original);
+      setListenerText(translated);
+      if (user && user.uid) {
+        fetchCredits(user.uid);
+      }
+      const audioBuffer = await response.arrayBuffer();
+      const audioContext = new AudioContext();
+      const audioData = await audioContext.decodeAudioData(audioBuffer);
+      const source = audioContext.createBufferSource();
+      source.buffer = audioData;
+      source.connect(audioContext.destination);
+      source.start();
+    } catch (error) {
+      console.error('Error:', error);
+      alert('Error en la traduccion');
+    }
+    setIsTranslating(false);
+  };
+
+  const swapConvLangs = () => {
+    const temp = langBottom;
+    setLangBottom(langTop);
+    setLangTop(temp);
+  };
+
   const languages = [
     { code: 'es', label: 'Espanol' },
     { code: 'en', label: 'Ingles' },
@@ -224,6 +308,17 @@ function App() {
 
     <div className="menu-divider" />
 
+    {user && (
+      <button
+        className="plan-btn plan-popular"
+        onClick={() => { setConvMode(!convMode); setMenuOpen(false); }}
+      >
+        {convMode ? '🔄 Volver a Modo Clasico' : '🔄 Activar Modo Conversacion'}
+      </button>
+    )}
+
+    <div className="menu-divider" />
+
     <p className="menu-pi-title">Planes VoxNomad</p>
 
     <button className="plan-btn" onClick={() => handlePlanClick(parseFloat(usdToPi(0.50)), 60, 'Pack Basico')}>
@@ -260,7 +355,76 @@ function App() {
           <button className="pi-btn" onClick={handlePiLogin} disabled={loading}>
             {loading ? 'Conectando...' : 'Iniciar sesion con Pi'}
           </button>
+        ) : convMode ? (
+          // ===== MODO CONVERSACION =====
+          <div className="translator-box">
+            <div style={{ transform: 'rotate(180deg)' }}>
+              <div className="lang-selector">
+                <select value={langTop} onChange={e => setLangTop(e.target.value)}>
+                  {languages.map(l => <option key={l.code} value={l.code}>{l.label}</option>)}
+                </select>
+              </div>
+              <button
+                className={recordingSide === 'top' ? 'mic-btn recording' : 'mic-btn'}
+                onMouseDown={() => startRecordingConv('top')}
+                onMouseUp={stopRecordingConv}
+                onTouchStart={() => startRecordingConv('top')}
+                onTouchEnd={stopRecordingConv}
+                disabled={isTranslating}
+              >
+                {recordingSide === 'top' ? 'R' : 'M'}
+              </button>
+              {lastSpeaker === 'top' && (
+                <div className="result-box">
+                  <p className="result-label">Dijiste:</p>
+                  <p className="result-text">{speakerText}</p>
+                </div>
+              )}
+              {lastSpeaker === 'bottom' && (
+                <div className="result-box">
+                  <p className="result-label">Traduccion:</p>
+                  <p className="result-text translated">{listenerText}</p>
+                </div>
+              )}
+            </div>
+
+            <div style={{ textAlign: 'center', margin: '14px 0' }}>
+              <p className="welcome" style={{ fontSize: '0.85em', margin: '4px 0' }}>{credits} traducciones</p>
+              <button className="swap-btn" onClick={swapConvLangs}>⇅</button>
+            </div>
+
+            <div>
+              <div className="lang-selector">
+                <select value={langBottom} onChange={e => setLangBottom(e.target.value)}>
+                  {languages.map(l => <option key={l.code} value={l.code}>{l.label}</option>)}
+                </select>
+              </div>
+              <button
+                className={recordingSide === 'bottom' ? 'mic-btn recording' : 'mic-btn'}
+                onMouseDown={() => startRecordingConv('bottom')}
+                onMouseUp={stopRecordingConv}
+                onTouchStart={() => startRecordingConv('bottom')}
+                onTouchEnd={stopRecordingConv}
+                disabled={isTranslating}
+              >
+                {recordingSide === 'bottom' ? 'R' : 'M'}
+              </button>
+              {lastSpeaker === 'bottom' && (
+                <div className="result-box">
+                  <p className="result-label">Dijiste:</p>
+                  <p className="result-text">{speakerText}</p>
+                </div>
+              )}
+              {lastSpeaker === 'top' && (
+                <div className="result-box">
+                  <p className="result-label">Traduccion:</p>
+                  <p className="result-text translated">{listenerText}</p>
+                </div>
+              )}
+            </div>
+          </div>
         ) : (
+          // ===== MODO CLASICO =====
           <div className="translator-box">
             <p className="welcome">Bienvenido, {user.username} - {credits} traducciones</p>
             <div className="lang-selector">
