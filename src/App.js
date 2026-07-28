@@ -21,8 +21,8 @@ function App() {
   const [convMode, setConvMode] = useState(false);
   const [langBottom, setLangBottom] = useState('es');
   const [langTop, setLangTop] = useState('en');
-  const [recordingSide, setRecordingSide] = useState(null); // 'bottom' | 'top' | null
-  const [lastSpeaker, setLastSpeaker] = useState(null); // 'bottom' | 'top' | null
+  const [recordingSide, setRecordingSide] = useState(null);
+  const [lastSpeaker, setLastSpeaker] = useState(null);
   const [speakerText, setSpeakerText] = useState('');
   const [listenerText, setListenerText] = useState('');
 
@@ -129,7 +129,6 @@ function App() {
     setMenuOpen(false);
   };
 
-  // --- Modo Clasico: grabacion ---
   const startRecording = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -194,7 +193,6 @@ function App() {
     setIsTranslating(false);
   };
 
-  // --- Modo Conversacion: grabacion ---
   const startRecordingConv = async (side) => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -286,7 +284,7 @@ function App() {
   return (
     <div className="app">
       <div className="hero">
-        <img src="/logo vox 3.png" alt="VoxNomad" className="logo" />
+        {!convMode && <img src="/logo vox 3.png" alt="VoxNomad" className="logo" />}
 
 <div className="menu-container">
   <button className="menu-btn" onClick={() => setMenuOpen(!menuOpen)}>
@@ -359,7 +357,26 @@ function App() {
           // ===== MODO CONVERSACION =====
           <div className="translator-box">
             <div style={{ transform: 'rotate(180deg)' }}>
-              <div className="result-box" style={{ minHeight: '140px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 6px' }}>
+                <button
+                  className={recordingSide === 'top' ? 'mic-btn recording' : 'mic-btn'}
+                  style={{ width: '72px', height: '72px', fontSize: '1.1em' }}
+                  onMouseDown={() => startRecordingConv('top')}
+                  onMouseUp={stopRecordingConv}
+                  onTouchStart={() => startRecordingConv('top')}
+                  onTouchEnd={stopRecordingConv}
+                  disabled={isTranslating}
+                >
+                  {recordingSide === 'top' ? 'R' : 'M'}
+                </button>
+                <img src="/logo vox 3.png" alt="VoxNomad" style={{ width: '72px', height: '72px', borderRadius: '50%' }} />
+              </div>
+              <div className="lang-selector" style={{ justifyContent: 'center' }}>
+                <select value={langTop} onChange={e => setLangTop(e.target.value)}>
+                  {languages.map(l => <option key={l.code} value={l.code}>{l.label}</option>)}
+                </select>
+              </div>
+              <div className="result-box" style={{ minHeight: '70px' }}>
                 {lastSpeaker === 'top' && (
                   <>
                     <p className="result-label">Dijiste:</p>
@@ -373,25 +390,6 @@ function App() {
                   </>
                 )}
               </div>
-              <div className="lang-selector" style={{ justifyContent: 'center' }}>
-                <select value={langTop} onChange={e => setLangTop(e.target.value)}>
-                  {languages.map(l => <option key={l.code} value={l.code}>{l.label}</option>)}
-                </select>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 16px' }}>
-                <img src="/logo vox 3.png" alt="VoxNomad" style={{ width: '32px', height: '32px', borderRadius: '50%' }} />
-                <button
-                  className={recordingSide === 'top' ? 'mic-btn recording' : 'mic-btn'}
-                  style={{ width: '56px', height: '56px', fontSize: '0.9em' }}
-                  onMouseDown={() => startRecordingConv('top')}
-                  onMouseUp={stopRecordingConv}
-                  onTouchStart={() => startRecordingConv('top')}
-                  onTouchEnd={stopRecordingConv}
-                  disabled={isTranslating}
-                >
-                  {recordingSide === 'top' ? 'R' : 'M'}
-                </button>
-              </div>
             </div>
 
             <div style={{ textAlign: 'center', margin: '8px 0' }}>
@@ -400,7 +398,7 @@ function App() {
             </div>
 
             <div>
-              <div className="result-box" style={{ minHeight: '140px' }}>
+              <div className="result-box" style={{ minHeight: '70px' }}>
                 {lastSpeaker === 'bottom' && (
                   <>
                     <p className="result-label">Dijiste:</p>
@@ -419,11 +417,11 @@ function App() {
                   {languages.map(l => <option key={l.code} value={l.code}>{l.label}</option>)}
                 </select>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 16px' }}>
-                <img src="/logo vox 3.png" alt="VoxNomad" style={{ width: '32px', height: '32px', borderRadius: '50%' }} />
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 6px' }}>
+                <img src="/logo vox 3.png" alt="VoxNomad" style={{ width: '72px', height: '72px', borderRadius: '50%' }} />
                 <button
                   className={recordingSide === 'bottom' ? 'mic-btn recording' : 'mic-btn'}
-                  style={{ width: '56px', height: '56px', fontSize: '0.9em' }}
+                  style={{ width: '72px', height: '72px', fontSize: '1.1em' }}
                   onMouseDown={() => startRecordingConv('bottom')}
                   onMouseUp={stopRecordingConv}
                   onTouchStart={() => startRecordingConv('bottom')}
@@ -435,7 +433,7 @@ function App() {
               </div>
             </div>
           </div>
-            ) : (
+        ) : (
           // ===== MODO CLASICO =====
           <div className="translator-box">
             <p className="welcome">Bienvenido, {user.username} - {credits} traducciones</p>
