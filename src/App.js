@@ -435,6 +435,7 @@ function App() {
               </div>
             </div>
           </div>
+            ) : (
           // ===== MODO CLASICO =====
           <div className="translator-box">
             <p className="welcome">Bienvenido, {user.username} - {credits} traducciones</p>
