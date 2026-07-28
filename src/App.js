@@ -17,7 +17,6 @@ function App() {
   const [piPrice, setPiPrice] = useState(0.093);
   const [menuOpen, setMenuOpen] = useState(false);
 
-  // --- Modo Conversacion ---
   const [convMode, setConvMode] = useState(false);
   const [langBottom, setLangBottom] = useState('es');
   const [langTop, setLangTop] = useState('en');
@@ -357,25 +356,6 @@ function App() {
           // ===== MODO CONVERSACION =====
           <div className="translator-box">
             <div style={{ transform: 'rotate(180deg)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 6px' }}>
-                <button
-                  className={recordingSide === 'top' ? 'mic-btn recording' : 'mic-btn'}
-                  style={{ width: '72px', height: '72px', fontSize: '1.1em' }}
-                  onMouseDown={() => startRecordingConv('top')}
-                  onMouseUp={stopRecordingConv}
-                  onTouchStart={() => startRecordingConv('top')}
-                  onTouchEnd={stopRecordingConv}
-                  disabled={isTranslating}
-                >
-                  {recordingSide === 'top' ? 'R' : 'M'}
-                </button>
-                <img src="/logo vox 3.png" alt="VoxNomad" style={{ width: '72px', height: '72px', borderRadius: '50%' }} />
-              </div>
-              <div className="lang-selector" style={{ justifyContent: 'center' }}>
-                <select value={langTop} onChange={e => setLangTop(e.target.value)}>
-                  {languages.map(l => <option key={l.code} value={l.code}>{l.label}</option>)}
-                </select>
-              </div>
               <div className="result-box" style={{ minHeight: '70px' }}>
                 {lastSpeaker === 'top' && (
                   <>
@@ -389,6 +369,25 @@ function App() {
                     <p className="result-text translated">{listenerText}</p>
                   </>
                 )}
+              </div>
+              <div className="lang-selector" style={{ justifyContent: 'center' }}>
+                <select value={langTop} onChange={e => setLangTop(e.target.value)}>
+                  {languages.map(l => <option key={l.code} value={l.code}>{l.label}</option>)}
+                </select>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', padding: '4px 6px', boxSizing: 'border-box' }}>
+                <img src="/logo vox 3.png" alt="VoxNomad" style={{ width: '72px', height: '72px', borderRadius: '50%' }} />
+                <button
+                  className={recordingSide === 'top' ? 'mic-btn recording' : 'mic-btn'}
+                  style={{ width: '72px', height: '72px', fontSize: '1.1em' }}
+                  onMouseDown={() => startRecordingConv('top')}
+                  onMouseUp={stopRecordingConv}
+                  onTouchStart={() => startRecordingConv('top')}
+                  onTouchEnd={stopRecordingConv}
+                  disabled={isTranslating}
+                >
+                  {recordingSide === 'top' ? 'R' : 'M'}
+                </button>
               </div>
             </div>
 
@@ -417,7 +416,7 @@ function App() {
                   {languages.map(l => <option key={l.code} value={l.code}>{l.label}</option>)}
                 </select>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 6px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', padding: '4px 6px', boxSizing: 'border-box' }}>
                 <img src="/logo vox 3.png" alt="VoxNomad" style={{ width: '72px', height: '72px', borderRadius: '50%' }} />
                 <button
                   className={recordingSide === 'bottom' ? 'mic-btn recording' : 'mic-btn'}
@@ -474,11 +473,13 @@ function App() {
             
           </div>
         )}
-        <div className="features">
-          <div className="feature">Voz en tiempo real</div>
-          <div className="feature">12 idiomas</div>
-          <div className="feature">Pagos en Pi</div>
-        </div>
+        {!convMode && (
+          <div className="features">
+            <div className="feature">Voz en tiempo real</div>
+            <div className="feature">12 idiomas</div>
+            <div className="feature">Pagos en Pi</div>
+          </div>
+        )}
       </div>
     </div>
   );
